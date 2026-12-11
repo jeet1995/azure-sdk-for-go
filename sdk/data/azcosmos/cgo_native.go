@@ -134,6 +134,83 @@ COSMOS_ASSERT_OFFSET(cosmos_cursor_completion_t, body_kind, 124);
 COSMOS_ASSERT_OFFSET(cosmos_cursor_completion_t, items, 128);
 COSMOS_ASSERT_OFFSET(cosmos_cursor_completion_t, checkpoint, 144);
 COSMOS_ASSERT_OFFSET(cosmos_cursor_completion_t, cursor, 160);
+
+_Static_assert(COSMOS_CFP_FEED_MODE_LATEST_VERSION == 0, "CFP latest-version mode discriminant changed");
+_Static_assert(COSMOS_CFP_FEED_MODE_ALL_VERSIONS_AND_DELETES == 1, "CFP AVAD mode discriminant changed");
+_Static_assert(COSMOS_CFP_CHECKPOINT_POLICY_DEFERRED == 0, "CFP deferred checkpoint policy discriminant changed");
+_Static_assert(COSMOS_CFP_CHECKPOINT_POLICY_EAGER == 1, "CFP eager checkpoint policy discriminant changed");
+_Static_assert(COSMOS_CFP_START_FROM_DEFAULT == 0, "CFP default start-from discriminant changed");
+_Static_assert(COSMOS_CFP_START_FROM_BEGINNING == 1, "CFP beginning start-from discriminant changed");
+_Static_assert(COSMOS_CFP_START_FROM_NOW == 2, "CFP now start-from discriminant changed");
+_Static_assert(COSMOS_CFP_START_FROM_POINT_IN_TIME == 3, "CFP point-in-time start-from discriminant changed");
+_Static_assert(COSMOS_CFP_LEASE_OP_KIND_VALIDATE == 0, "CFP lease validate op discriminant changed");
+_Static_assert(COSMOS_CFP_LEASE_OP_KIND_READ == 1, "CFP lease read op discriminant changed");
+_Static_assert(COSMOS_CFP_LEASE_OP_KIND_LIST == 2, "CFP lease list op discriminant changed");
+_Static_assert(COSMOS_CFP_LEASE_OP_KIND_CREATE == 3, "CFP lease create op discriminant changed");
+_Static_assert(COSMOS_CFP_LEASE_OP_KIND_REPLACE == 4, "CFP lease replace op discriminant changed");
+_Static_assert(COSMOS_CFP_LEASE_OP_KIND_DELETE == 5, "CFP lease delete op discriminant changed");
+_Static_assert(COSMOS_CFP_LEASE_OP_OUTCOME_OK == 0, "CFP lease ok outcome discriminant changed");
+_Static_assert(COSMOS_CFP_LEASE_OP_OUTCOME_ALREADY_EXISTS == 1, "CFP lease already-exists outcome discriminant changed");
+_Static_assert(COSMOS_CFP_LEASE_OP_OUTCOME_CONCURRENCY_MISMATCH == 2, "CFP lease concurrency-mismatch outcome discriminant changed");
+_Static_assert(COSMOS_CFP_LEASE_OP_OUTCOME_NOT_FOUND == 3, "CFP lease not-found outcome discriminant changed");
+_Static_assert(COSMOS_CFP_LEASE_OP_OUTCOME_ERROR == 4, "CFP lease error outcome discriminant changed");
+
+_Static_assert(sizeof(cosmos_cfp_config_t) == 104, "cosmos_cfp_config_t ABI size changed");
+_Static_assert(_Alignof(cosmos_cfp_config_t) == 8, "cosmos_cfp_config_t ABI alignment changed");
+COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, workload_name, 0);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, worker_name, 16);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, feed_mode, 32);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, checkpoint_policy, 36);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, deferred_checkpoint_interval_ms, 40);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, start_from, 48);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, start_time, 56);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, feed_poll_delay_ms, 72);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, lease_renew_interval_ms, 80);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, lease_expiration_interval_ms, 88);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, max_item_count, 96);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, poller_count, 100);
+
+_Static_assert(sizeof(cosmos_cfp_item_bytes_t) == 16, "cosmos_cfp_item_bytes_t ABI size changed");
+_Static_assert(_Alignof(cosmos_cfp_item_bytes_t) == 8, "cosmos_cfp_item_bytes_t ABI alignment changed");
+_Static_assert(sizeof(cosmos_cfp_batch_t) == 48, "cosmos_cfp_batch_t ABI size changed");
+_Static_assert(_Alignof(cosmos_cfp_batch_t) == 8, "cosmos_cfp_batch_t ABI alignment changed");
+COSMOS_ASSERT_OFFSET(cosmos_cfp_batch_t, lease_token, 0);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_batch_t, items, 16);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_batch_t, items_len, 24);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_batch_t, payload, 32);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_batch_t, payload_len, 40);
+
+_Static_assert(sizeof(cosmos_cfp_lease_op_t) == 112, "cosmos_cfp_lease_op_t ABI size changed");
+_Static_assert(_Alignof(cosmos_cfp_lease_op_t) == 8, "cosmos_cfp_lease_op_t ABI alignment changed");
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_op_t, op_id, 0);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_op_t, kind, 8);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_op_t, workload_key, 16);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_op_t, id, 32);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_op_t, expected_concurrency_token, 48);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_op_t, continuation, 64);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_op_t, limit, 80);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_op_t, payload, 88);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_op_t, payload_len, 96);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_op_t, remaining_budget_ms, 104);
+
+_Static_assert(sizeof(cosmos_cfp_lease_record_t) == 48, "cosmos_cfp_lease_record_t ABI size changed");
+_Static_assert(_Alignof(cosmos_cfp_lease_record_t) == 8, "cosmos_cfp_lease_record_t ABI alignment changed");
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_record_t, id, 0);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_record_t, concurrency_token, 16);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_record_t, payload, 32);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_record_t, payload_len, 40);
+
+_Static_assert(sizeof(cosmos_cfp_lease_op_result_t) == 88, "cosmos_cfp_lease_op_result_t ABI size changed");
+_Static_assert(_Alignof(cosmos_cfp_lease_op_result_t) == 8, "cosmos_cfp_lease_op_result_t ABI alignment changed");
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_op_result_t, outcome, 0);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_op_result_t, concurrency_token, 8);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_op_result_t, records, 24);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_op_result_t, records_len, 32);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_op_result_t, continuation, 40);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_op_result_t, error_is_transient, 56);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_op_result_t, error_write_not_applied, 57);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_op_result_t, error_retry_after_ms, 64);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_lease_op_result_t, error_message, 72);
 */
 import "C"
 

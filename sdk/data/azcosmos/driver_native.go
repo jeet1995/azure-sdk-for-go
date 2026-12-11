@@ -92,6 +92,7 @@ type nativeDriver struct {
 
 	cursors       map[*nativeQueryCursor]struct{}
 	cursorReactor *cursorReactor
+	cfps          map[*nativeChangeFeedProcessor]struct{}
 
 	// faultRules is a native-only test seam. Production clients never set it.
 	faultRules []nativeFaultRule
@@ -516,9 +517,16 @@ func (d *nativeDriver) close() error {
 	for cursor := range d.cursors {
 		cursors = append(cursors, cursor)
 	}
+	cfps := make([]*nativeChangeFeedProcessor, 0, len(d.cfps))
+	for cfp := range d.cfps {
+		cfps = append(cfps, cfp)
+	}
 	d.mu.Unlock()
 	for _, cursor := range cursors {
 		cursor.close()
+	}
+	for _, cfp := range cfps {
+		_ = cfp.close()
 	}
 	if d.beforePendingWait != nil {
 		d.beforePendingWait()

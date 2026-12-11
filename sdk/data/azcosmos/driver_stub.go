@@ -62,6 +62,10 @@ func (c *Client) openChangeFeed(context.Context, *changeFeedRequest) (changeFeed
 	return nil, Response{}, newDriverUnavailableError()
 }
 
+func (c *Client) openChangeFeedProcessor(context.Context, *changeFeedProcessorRequest) (changeFeedProcessorBackend, error) {
+	return nil, newDriverUnavailableError()
+}
+
 func (c *Client) openReadMany(context.Context, *readManyRequest) (queryCursor, error) {
 	return nil, newDriverUnavailableError()
 }
