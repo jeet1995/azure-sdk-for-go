@@ -11,7 +11,7 @@
 
 // Specifies the version of azurecosmosdriver this header file was generated from.
 // This should match the version of libazurecosmosdriver you are linking against.
-#define AZURECOSMOSDRIVER_H_VERSION "0.3.0"
+#define AZURECOSMOSDRIVER_H_VERSION "0.4.0"
 
 // Packed-status helpers (see cosmos_status_code_t). Emitted as macros so
 // they keep the SCREAMING_SNAKE_CASE spelling shared with the
@@ -203,6 +203,48 @@ typedef int32_t cosmos_header_id_t;
 #endif // __cplusplus
 
 /**
+ * Discriminant identifying which [`ChangeFeedLeaseStore`] method the driver is
+ * requesting via [`cosmos_cfp_lease_store_next_op`].
+ */
+enum cosmos_cfp_lease_op_kind_t
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : int32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+  /**
+   * [`ChangeFeedLeaseStore::validate`].
+   */
+  COSMOS_CFP_LEASE_OP_KIND_VALIDATE = 0,
+  /**
+   * [`ChangeFeedLeaseStore::read`].
+   */
+  COSMOS_CFP_LEASE_OP_KIND_READ = 1,
+  /**
+   * [`ChangeFeedLeaseStore::list`].
+   */
+  COSMOS_CFP_LEASE_OP_KIND_LIST = 2,
+  /**
+   * [`ChangeFeedLeaseStore::create`].
+   */
+  COSMOS_CFP_LEASE_OP_KIND_CREATE = 3,
+  /**
+   * [`ChangeFeedLeaseStore::replace`].
+   */
+  COSMOS_CFP_LEASE_OP_KIND_REPLACE = 4,
+  /**
+   * [`ChangeFeedLeaseStore::delete`].
+   */
+  COSMOS_CFP_LEASE_OP_KIND_DELETE = 5,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum cosmos_cfp_lease_op_kind_t cosmos_cfp_lease_op_kind_t;
+#else
+typedef int32_t cosmos_cfp_lease_op_kind_t;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+/**
  * Per spec section 3.1.3, the three queue-lifecycle states.
  */
 enum cosmos_completion_queue_state_t
@@ -379,6 +421,13 @@ enum cosmos_CosmosOperationKind
    * `CosmosOperation::patch_item` — requires `container` + `partition_key` + `item_id` + body.
    */
   COSMOS_OPERATION_KIND_PATCH_ITEM = 24,
+  /**
+   * [`CosmosOperation::delete_by_partition_key`] requires `container` and a
+   * complete partition key, without an item ID or request body.
+   *
+   * Completion reports initiation, not completed background deletion.
+   */
+  COSMOS_OPERATION_KIND_DELETE_BY_PARTITION_KEY = 25,
 };
 #ifndef __cplusplus
 #if __STDC_VERSION__ >= 202311L
@@ -951,12 +1000,159 @@ typedef int32_t cosmos_fault_injection_transport_kind_t;
 #endif // __cplusplus
 
 /**
+ * Change feed mode for [`CosmosCfpConfig::feed_mode`].
+ */
+enum cosmos_cfp_feed_mode_t
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : int32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+  /**
+   * Incremental change feed returning the latest version of created/updated items.
+   */
+  COSMOS_CFP_FEED_MODE_LATEST_VERSION = 0,
+  /**
+   * Full-fidelity change feed returning all intermediate versions and deletes.
+   */
+  COSMOS_CFP_FEED_MODE_ALL_VERSIONS_AND_DELETES = 1,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum cosmos_cfp_feed_mode_t cosmos_cfp_feed_mode_t;
+#else
+typedef int32_t cosmos_cfp_feed_mode_t;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+/**
+ * Checkpoint flush policy for [`CosmosCfpConfig::checkpoint_policy`].
+ */
+enum cosmos_cfp_checkpoint_policy_t
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : int32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+  /**
+   * Buffers checkpoints in memory and flushes on first checkpoint, after
+   * `deferred_checkpoint_interval_ms`, and on `stop()`.
+   */
+  COSMOS_CFP_CHECKPOINT_POLICY_DEFERRED = 0,
+  /**
+   * Persists the checkpoint after every acknowledged batch.
+   */
+  COSMOS_CFP_CHECKPOINT_POLICY_EAGER = 1,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum cosmos_cfp_checkpoint_policy_t cosmos_cfp_checkpoint_policy_t;
+#else
+typedef int32_t cosmos_cfp_checkpoint_policy_t;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+/**
+ * Initial feed start position for [`CosmosCfpConfig::start_from`].
+ */
+enum cosmos_cfp_start_from_t
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : int32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+  /**
+   * Driver default (`Now`).
+   */
+  COSMOS_CFP_START_FROM_DEFAULT = 0,
+  /**
+   * Start from the beginning of the container history (`LatestVersion` only).
+   */
+  COSMOS_CFP_START_FROM_BEGINNING = 1,
+  /**
+   * Start from the current point in time (`If-None-Match: *`).
+   */
+  COSMOS_CFP_START_FROM_NOW = 2,
+  /**
+   * Start from the RFC 3339 UTC timestamp in [`CosmosCfpConfig::start_time`]
+   * (`LatestVersion` only).
+   */
+  COSMOS_CFP_START_FROM_POINT_IN_TIME = 3,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum cosmos_cfp_start_from_t cosmos_cfp_start_from_t;
+#else
+typedef int32_t cosmos_cfp_start_from_t;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+/**
+ * Outcome discriminant supplied by the host in [`CosmosCfpLeaseOpResult::outcome`].
+ */
+enum cosmos_cfp_lease_op_outcome_t
+#if defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+  : int32_t
+#endif // defined(__cplusplus) || __STDC_VERSION__ >= 202311L
+ {
+  /**
+   * Operation succeeded (`Validate`, `Read` hit, `List` page, `Create`/`Replace`
+   * `Applied(token)`, or `Delete` `Applied(())`).
+   */
+  COSMOS_CFP_LEASE_OP_OUTCOME_OK = 0,
+  /**
+   * `Create` rejected because the record already exists.
+   */
+  COSMOS_CFP_LEASE_OP_OUTCOME_ALREADY_EXISTS = 1,
+  /**
+   * `Replace` or `Delete` rejected because the concurrency token did not match.
+   */
+  COSMOS_CFP_LEASE_OP_OUTCOME_CONCURRENCY_MISMATCH = 2,
+  /**
+   * `Read` (`Ok(None)`) or `Replace`/`Delete` (`ConditionalOutcome::NotFound`).
+   */
+  COSMOS_CFP_LEASE_OP_OUTCOME_NOT_FOUND = 3,
+  /**
+   * Store failure mapped to [`LeaseStoreError`].
+   */
+  COSMOS_CFP_LEASE_OP_OUTCOME_ERROR = 4,
+};
+#ifndef __cplusplus
+#if __STDC_VERSION__ >= 202311L
+typedef enum cosmos_cfp_lease_op_outcome_t cosmos_cfp_lease_op_outcome_t;
+#else
+typedef int32_t cosmos_cfp_lease_op_outcome_t;
+#endif // __STDC_VERSION__ >= 202311L
+#endif // __cplusplus
+
+/**
  * The C ABI handle for an account reference (`cosmos_account_ref_t`).
  *
  * Wraps the driver's account reference; the C side holds it as an opaque
  * handle and releases it with `cosmos_account_ref_free`.
  */
 typedef struct cosmos_account_ref_t cosmos_account_ref_t;
+
+/**
+ * Opaque C ABI handle for acknowledging or abandoning one batch
+ * (`cosmos_cfp_batch_ack_t`).
+ *
+ * Obtained from [`crate::completion::cosmos_completion_take_cfp_batch_ack`] and
+ * consumed exactly once by [`cosmos_cfp_batch_ack`] or
+ * [`cosmos_cfp_batch_abandon`].
+ */
+typedef struct cosmos_cfp_batch_ack_t cosmos_cfp_batch_ack_t;
+
+/**
+ * Opaque C ABI handle for a Change Feed Processor (`cosmos_cfp_t`).
+ *
+ * Reference-counted via `Arc` so in-flight async tasks (`start`, `next_batch`,
+ * `stop`) remain sound if the caller frees the handle concurrently.
+ */
+typedef struct cosmos_cfp_t cosmos_cfp_t;
+
+/**
+ * Opaque C ABI handle for a host-polled pluggable lease store
+ * (`cosmos_cfp_lease_store_t`).
+ */
+typedef struct cosmos_cfp_lease_store_t cosmos_cfp_lease_store_t;
 
 /**
  * The C ABI handle for a completion queue (`cosmos_completion_queue_t`).
@@ -1029,11 +1225,6 @@ typedef struct cosmos_driver_t cosmos_driver_t;
 typedef struct cosmos_driver_options_t cosmos_driver_options_t;
 
 /**
- * The C ABI handle for a feed range (`cosmos_feed_range_t`).
- */
-typedef struct cosmos_feed_range_t cosmos_feed_range_t;
-
-/**
  * The C ABI handle for an in-flight (or just-completed) operation
  * (`cosmos_operation_handle_t`).
  *
@@ -1092,9 +1283,11 @@ typedef struct cosmos_runtime_t cosmos_runtime_t;
 typedef int32_t cosmos_status_code_t;
 
 /**
- * Borrowed counted UTF-8 input, copied before the FFI call returns.
+ * Borrowed counted UTF-8 text.
  *
  * `len` counts bytes, not characters, and must not exceed `isize::MAX`.
+ * Inputs are copied before the FFI call returns. Outputs remain valid for the
+ * lifetime documented by their containing result.
  * Nonempty data must occupy one readable allocation valid throughout the call.
  * NULL/0 means unset for optional fields; non-NULL/0 means explicitly empty.
  * Required fields reject NULL, except partition-key strings where NULL/0 is empty.
@@ -1221,6 +1414,206 @@ typedef struct cosmos_bytes_t {
    */
   uintptr_t len;
 } cosmos_bytes_t;
+
+/**
+ * Flat caller-owned configuration passed to [`cosmos_cfp_create`] and
+ * [`cosmos_cfp_create_with_lease_store`].
+ *
+ * Construct with [`cosmos_cfp_config_default`] so all optional fields start at
+ * their unset sentinels (`-1`), then set `workload_name`, `worker_name`, and
+ * any overrides. All borrowed pointers are copied before creation returns.
+ */
+typedef struct cosmos_cfp_config_t {
+  /**
+   * Required counted UTF-8 logical workload name shared across workers.
+   */
+  struct cosmos_string_view_t workload_name;
+  /**
+   * Required counted UTF-8 unique identifier for this worker instance.
+   */
+  struct cosmos_string_view_t worker_name;
+  /**
+   * Change feed delivery mode (`COSMOS_CFP_FEED_MODE_*`).
+   */
+  int32_t feed_mode;
+  /**
+   * Checkpointing cadence (`COSMOS_CFP_CHECKPOINT_POLICY_*`).
+   */
+  int32_t checkpoint_policy;
+  /**
+   * Optional deferred flush interval in milliseconds. `< 0` uses the driver
+   * default (`300000` ms). Must be `< 0` when `checkpoint_policy` is `Eager`.
+   */
+  int64_t deferred_checkpoint_interval_ms;
+  /**
+   * Initial start position (`COSMOS_CFP_START_FROM_*`).
+   */
+  int32_t start_from;
+  /**
+   * Counted RFC 3339 UTC timestamp; required iff `start_from` is
+   * `COSMOS_CFP_START_FROM_POINT_IN_TIME`, unset (`NULL, 0`) otherwise.
+   */
+  struct cosmos_string_view_t start_time;
+  /**
+   * Optional monotonic delay between empty (`304`) feed polls in milliseconds.
+   * `< 0` uses the driver default (`5000` ms); `0` disables empty-poll delay.
+   */
+  int64_t feed_poll_delay_ms;
+  /**
+   * Optional monotonic lease heartbeat renewal interval in milliseconds.
+   * `< 0` uses the driver default (`10000` ms); must be `>= 1000` ms.
+   */
+  int64_t lease_renew_interval_ms;
+  /**
+   * Optional monotonic lease expiration interval in milliseconds.
+   * `< 0` uses the driver default (`90000` ms); must be `>= 2 * lease_renew_interval_ms`.
+   */
+  int64_t lease_expiration_interval_ms;
+  /**
+   * Optional page-size hint (`x-ms-max-item-count`).
+   * `< 0` uses the driver default (`100`); `0` selects `ServerDecides`; `> 0` sets `Limit(n)`.
+   */
+  int32_t max_item_count;
+  /**
+   * Optional bounded poller concurrency `K`. `< 0` uses the driver default (`8`);
+   * `> 0` overrides it; `0` fails validation with `400 BadRequest`.
+   */
+  int32_t poller_count;
+  /**
+   * Optional monotonic interval between periodic lease balancing scans in milliseconds.
+   * `-1` uses the driver default (`min(10000, lease_expiration_interval_ms / 2)`, at least
+   * `1000` ms); `>= 0` sets an explicit interval (validated `>= 1000` and
+   * `<= lease_expiration_interval_ms / 2`); `< -1` is rejected as an invalid option.
+   */
+  int64_t lease_acquire_interval_ms;
+  /**
+   * Optional minimum target lease count floor for this worker.
+   * `-1` uses the driver default (`0`); `>= 0` sets the floor; `< -1` is rejected.
+   */
+  int32_t min_scale_count;
+  /**
+   * Optional maximum lease ownership cap for this worker.
+   * `-1` leaves ownership unlimited; `> 0` enforces the cap; `0` or `< -1` is rejected.
+   */
+  int32_t max_scale_count;
+  /**
+   * Optional cap on available leases acquired per scan cycle.
+   * `-1` uses the driver non-greedy default; `> 0` sets an explicit cap; `0` or `< -1` is rejected.
+   */
+  int32_t max_leases_to_acquire_per_cycle;
+} cosmos_cfp_config_t;
+
+/**
+ * Caller-owned borrowed view of one coordination record passed inside
+ * [`CosmosCfpLeaseOpResult::records`].
+ */
+typedef struct cosmos_cfp_lease_record_t {
+  /**
+   * Required counted UTF-8 logical record ID (`.info`, `.lock`, or `<min>-<max>`).
+   */
+  struct cosmos_string_view_t id;
+  /**
+   * Required counted UTF-8 optimistic concurrency token.
+   */
+  struct cosmos_string_view_t concurrency_token;
+  /**
+   * Borrowed payload bytes (`NULL` with `payload_len == 0` for empty payload).
+   */
+  const uint8_t *payload;
+  /**
+   * Byte length of `payload`.
+   */
+  uintptr_t payload_len;
+} cosmos_cfp_lease_record_t;
+
+/**
+ * Caller-owned result struct passed to [`cosmos_cfp_lease_store_complete_op`].
+ *
+ * Construct with [`cosmos_cfp_lease_op_result_default`] and populate fields
+ * required by `outcome`. All borrowed buffers are copied synchronously before
+ * [`cosmos_cfp_lease_store_complete_op`] returns.
+ */
+typedef struct cosmos_cfp_lease_op_result_t {
+  /**
+   * Outcome discriminant (`COSMOS_CFP_LEASE_OP_OUTCOME_*`).
+   */
+  int32_t outcome;
+  /**
+   * New concurrency token for `Create` / `Replace` with `OutcomeOk`.
+   */
+  struct cosmos_string_view_t concurrency_token;
+  /**
+   * Borrowed records array for `Read` (`len == 1`) or `List` (`len >= 0`)
+   * with `OutcomeOk`. `NULL` with `records_len == 0` denotes an empty list.
+   */
+  const struct cosmos_cfp_lease_record_t *records;
+  /**
+   * Number of entries addressable from `records`.
+   */
+  uintptr_t records_len;
+  /**
+   * Optional next-page continuation token for `List` with `OutcomeOk`;
+   * unset (`NULL, 0`) when listing is complete.
+   */
+  struct cosmos_string_view_t continuation;
+  /**
+   * For `OutcomeError`: `1` if transient (retryable), `0` if permanent.
+   */
+  uint8_t error_is_transient;
+  /**
+   * For `OutcomeError`: `1` only when storage was provably NOT mutated;
+   * `0` (fail-safe default) otherwise.
+   */
+  uint8_t error_write_not_applied;
+  /**
+   * For `OutcomeError`: optional retry delay hint in milliseconds; `< 0` if unset.
+   */
+  int64_t error_retry_after_ms;
+  /**
+   * For `OutcomeError`: optional counted UTF-8 error message.
+   */
+  struct cosmos_string_view_t error_message;
+} cosmos_cfp_lease_op_result_t;
+
+/**
+ * Borrowed effective partition-key bounds (`cosmos_feed_range_t`).
+ *
+ * Callers may construct and copy this value. Bounds are counted, even-length
+ * hexadecimal text; the empty minimum is a non-NULL view with length zero.
+ * Equal bounds denote a point; otherwise the interval is `[min, max)`.
+ * Comparisons ignore hexadecimal case and trailing zero bytes.
+ *
+ * This value carries no logical partition-key identity. For logical targeting,
+ * supply the original partition key separately in the operation request.
+ */
+typedef struct cosmos_feed_range_t {
+  /**
+   * Inclusive minimum. Input bytes must remain readable until submit returns.
+   */
+  struct cosmos_string_view_t min_inclusive;
+  /**
+   * Exclusive maximum, or the same EPK as the minimum for a point.
+   */
+  struct cosmos_string_view_t max_exclusive;
+} cosmos_feed_range_t;
+
+/**
+ * Borrowed discovery result owned by its completion.
+ *
+ * The array and its bounds are read-only and valid until
+ * [`cosmos_completion_queue_free_completions`](crate::completion::cosmos_completion_queue_free_completions)
+ * frees that completion. Copy bound bytes before freeing; never free this list.
+ */
+typedef struct cosmos_feed_range_list_t {
+  /**
+   * Contiguous entries, or NULL when `count` is zero.
+   */
+  const struct cosmos_feed_range_t *ranges;
+  /**
+   * Number of entries addressable from `ranges`.
+   */
+  uintptr_t count;
+} cosmos_feed_range_list_t;
 
 /**
  * Payload half of the [`CosmosValue`] tagged union. Only the field selected
@@ -1434,6 +1827,105 @@ typedef struct cosmos_completion_t {
    */
   struct cosmos_completion_backing_t *backing;
 } cosmos_completion_t;
+
+/**
+ * Borrowed raw UTF-8 JSON bytes for one item in a [`CosmosCfpBatch`].
+ */
+typedef struct cosmos_cfp_item_bytes_t {
+  /**
+   * Readable item JSON bytes, valid until the owning completion is freed.
+   */
+  const uint8_t *data;
+  /**
+   * Byte length of `data`.
+   */
+  uintptr_t len;
+} cosmos_cfp_item_bytes_t;
+
+/**
+ * Borrowed view of a ready change feed batch owned by a completion
+ * (`cosmos_cfp_batch_t`).
+ *
+ * Borrow via [`crate::completion::cosmos_completion_cfp_batch`]. All pointers
+ * remain valid until [`crate::completion::cosmos_completion_queue_free_completions`]
+ * frees the owning completion.
+ */
+typedef struct cosmos_cfp_batch_t {
+  /**
+   * Borrowed counted UTF-8 canonical lease token (`<min>-<max>`).
+   */
+  struct cosmos_string_view_t lease_token;
+  /**
+   * Borrowed array of per-item raw JSON slices; NULL when `items_len == 0`.
+   */
+  const struct cosmos_cfp_item_bytes_t *items;
+  /**
+   * Number of entries addressable from `items`.
+   */
+  uintptr_t items_len;
+  /**
+   * Borrowed UTF-8 JSON array `[item0,item1,...]` concatenating all items
+   * in this batch (also mirrored on `completion.body` / `completion.body_len`).
+   */
+  const uint8_t *payload;
+  /**
+   * Byte length of `payload`.
+   */
+  uintptr_t payload_len;
+} cosmos_cfp_batch_t;
+
+/**
+ * Borrowed view of one pending pluggable lease-store operation owned by a
+ * completion (`cosmos_cfp_lease_op_t`).
+ *
+ * Borrow via [`crate::completion::cosmos_completion_cfp_lease_op`]. Valid until
+ * [`crate::completion::cosmos_completion_queue_free_completions`] frees the
+ * owning completion. Copy any needed bytes before freeing.
+ */
+typedef struct cosmos_cfp_lease_op_t {
+  /**
+   * Non-zero operation identifier to pass back to
+   * [`cosmos_cfp_lease_store_complete_op`].
+   */
+  uint64_t op_id;
+  /**
+   * Which lease-store operation is requested.
+   */
+  cosmos_cfp_lease_op_kind_t kind;
+  /**
+   * Workload partition key (`Read`, `List`, `Create`, `Replace`, `Delete`);
+   * unset (`NULL, 0`) for `Validate`.
+   */
+  struct cosmos_string_view_t workload_key;
+  /**
+   * Record ID (`Read`, `Create`, `Replace`, `Delete`); unset otherwise.
+   */
+  struct cosmos_string_view_t id;
+  /**
+   * Expected concurrency token (`Replace`, `Delete`); unset otherwise.
+   */
+  struct cosmos_string_view_t expected_concurrency_token;
+  /**
+   * Optional list continuation (`List` only); unset when absent.
+   */
+  struct cosmos_string_view_t continuation;
+  /**
+   * Optional list page limit (`List` only); `< 0` when unspecified (`None`).
+   */
+  int64_t limit;
+  /**
+   * Record payload bytes (`Create`, `Replace`); `NULL` when absent or empty.
+   */
+  const uint8_t *payload;
+  /**
+   * Byte length of `payload`.
+   */
+  uintptr_t payload_len;
+  /**
+   * Remaining monotonic deadline budget in milliseconds, or `-1` when unset.
+   */
+  int64_t remaining_budget_ms;
+} cosmos_cfp_lease_op_t;
 
 /**
  * Layout of the `cosmos_completion_queue_options_t` struct as it appears at
@@ -1689,6 +2181,8 @@ typedef struct cosmos_operation_options_t {
  * `400` / `CLIENT_FFI_NULL_ARGUMENT`).
  *
  * All pointers are borrowed for the duration of the submit call only.
+ * This unversioned record requires matching native 0.4.0 bindings. Hosts must
+ * verify the exact library version and artifact hash before passing range values.
  */
 typedef struct cosmos_operation_request_t {
   /**
@@ -1720,9 +2214,9 @@ typedef struct cosmos_operation_request_t {
    */
   struct cosmos_string_view_t resource_link;
   /**
-   * Partition key handle. Required for item-scope, `read_all_items`, and
-   * `batch` (unless the inline `partition_key_components` array is supplied
-   * instead); otherwise NULL.
+   * Partition key handle. Required for item operations, `read_all_items`, `batch`, and
+   * `delete_by_partition_key` unless `partition_key_components` is supplied instead.
+   * Optional for queries and change feeds to retain logical scope.
    */
   const struct cosmos_partition_key_t *partition_key;
   /**
@@ -1739,7 +2233,9 @@ typedef struct cosmos_operation_request_t {
    */
   uintptr_t partition_key_len;
   /**
-   * Feed range handle. Optional for `query_items`; otherwise NULL.
+   * Borrowed bounds for queries and change feeds, copied and validated before submit returns.
+   * NULL with no partition key targets the full range. Bounds and a partition key
+   * are mutually exclusive, even when they describe the same scope.
    */
   const struct cosmos_feed_range_t *feed_range;
   /**
@@ -1840,11 +2336,11 @@ typedef struct cosmos_cursor_request_t {
    */
   uint32_t struct_size_bytes;
   /**
-   * Must be 1.
+   * Must be 2. Version 1 used opaque feed-range handles and is rejected.
    */
   uint32_t abi_version;
   /**
-   * Frozen legacy common fields; `kind` must be zero for change feeds.
+   * Common fields with value-based feed ranges; `kind` must be zero for change feeds.
    */
   struct cosmos_operation_request_t operation;
   /**
@@ -2097,6 +2593,26 @@ typedef struct cosmos_driver_options_config_v2_t {
 } cosmos_driver_options_config_v2_t;
 
 /**
+ * Computed bounds and their library-allocated backing buffer.
+ *
+ * `range` borrows from `storage`, which contains `min\0max\0` in uppercase
+ * hexadecimal. View lengths exclude terminators and preserve trailing zero bytes.
+ * Copy the bytes before freeing, or keep storage until the submit call returns.
+ * Free `storage` exactly once with [`cosmos_bytes_free`](crate::bytes::cosmos_bytes_free);
+ * do not free either bound separately. Copying this struct does not duplicate ownership.
+ */
+typedef struct cosmos_feed_range_owned_t {
+  /**
+   * Borrowed bounds; no logical partition-key identity is encoded.
+   */
+  struct cosmos_feed_range_t range;
+  /**
+   * Owns the bytes referenced by `range`.
+   */
+  struct cosmos_bytes_t storage;
+} cosmos_feed_range_owned_t;
+
+/**
  * One selected logical key, with an item id only for item selection.
  */
 typedef struct cosmos_read_many_identity_t {
@@ -2223,6 +2739,50 @@ typedef struct cosmos_runtime_options_t {
   const struct cosmos_operation_options_t *operation_options;
 } cosmos_runtime_options_t;
 
+/**
+ * Typed throughput headers for database and container creation.
+ *
+ * Zero-initialize the payload fields and set the size/version fields below.
+ * Unset leaves inherited custom headers unchanged. Set values take precedence
+ * over conflicting custom headers without replacing their map. All inputs are
+ * copied during submit.
+ */
+typedef struct cosmos_throughput_options_t {
+  /**
+   * Readable allocation size, at least the known record size, including any
+   * zero-filled extension bytes. Must not exceed the actual readable storage.
+   */
+  uint32_t struct_size_bytes;
+  /**
+   * Must be 1.
+   */
+  uint32_t abi_version;
+  /**
+   * 0 unset, 1 manual, 2 autoscale. Inactive payloads must be zero.
+   */
+  uint32_t throughput_kind;
+  /**
+   * Positive RU/s when `throughput_kind` is 1; otherwise zero.
+   */
+  uint64_t manual_throughput;
+  /**
+   * Positive maximum RU/s when `throughput_kind` is 2; otherwise zero.
+   */
+  uint64_t autoscale_max_throughput;
+  /**
+   * 0 absent, 1 present. Only valid for autoscale.
+   */
+  uint8_t has_auto_upgrade_policy;
+  /**
+   * 0 absent, 1 present. Requires `has_auto_upgrade_policy` to be 1.
+   */
+  uint8_t has_throughput_policy;
+  /**
+   * Full unsigned percentage; zero when the throughput policy is absent.
+   */
+  uint32_t increment_percent;
+} cosmos_throughput_options_t;
+
 #ifdef __cplusplus
 extern "C" {
 #endif // __cplusplus
@@ -2325,6 +2885,220 @@ void cosmos_account_ref_free(struct cosmos_account_ref_t *account);
  * undefined behavior.
  */
 void cosmos_bytes_free(struct cosmos_bytes_t bytes);
+
+/**
+ * Returns a [`CosmosCfpConfig`] initialized with driver-default sentinels.
+ */
+struct cosmos_cfp_config_t cosmos_cfp_config_default(void);
+
+/**
+ * Returns a [`CosmosCfpLeaseOpResult`] initialized to `OutcomeOk` with unset
+ * optional fields.
+ */
+struct cosmos_cfp_lease_op_result_t cosmos_cfp_lease_op_result_default(void);
+
+/**
+ * Creates a Change Feed Processor backed by the built-in Cosmos DB lease store
+ * (`CosmosDbLeaseStore`).
+ *
+ * Validates `config` locally without performing network I/O. On success, writes
+ * an owned `cosmos_cfp_t *` to `*out_cfp` (free with [`cosmos_cfp_free`]) and
+ * returns `COSMOS_STATUS_SUCCESS`. On driver validation failure, populates
+ * `*out_error` when non-NULL and returns the packed status code.
+ */
+cosmos_status_code_t cosmos_cfp_create(const struct cosmos_driver_t *monitored_driver,
+                                       const struct cosmos_container_ref_t *monitored_container,
+                                       const struct cosmos_driver_t *lease_driver,
+                                       const struct cosmos_container_ref_t *lease_container,
+                                       const struct cosmos_cfp_config_t *config,
+                                       struct cosmos_cfp_t **out_cfp,
+                                       struct cosmos_error_t **out_error);
+
+/**
+ * Creates a Change Feed Processor backed by a host-polled pluggable lease store
+ * created with [`cosmos_cfp_lease_store_create`].
+ *
+ * The processor holds its own reference to `lease_store`; the caller may reuse
+ * the same `lease_store` across stop/restart cycles and free it once done.
+ */
+cosmos_status_code_t cosmos_cfp_create_with_lease_store(const struct cosmos_driver_t *monitored_driver,
+                                                        const struct cosmos_container_ref_t *monitored_container,
+                                                        const struct cosmos_cfp_lease_store_t *lease_store,
+                                                        const struct cosmos_cfp_config_t *config,
+                                                        struct cosmos_cfp_t **out_cfp,
+                                                        struct cosmos_error_t **out_error);
+
+/**
+ * Submits [`DriverProcessorRuntime::start`] onto `queue`.
+ *
+ * Delivers an `OK` completion on success or an `ERROR` completion on bootstrap
+ * or validation failure. Free the returned handle with
+ * [`crate::completion::cosmos_operation_handle_free`].
+ */
+struct cosmos_operation_handle_t *cosmos_cfp_start(const struct cosmos_cfp_t *cfp,
+                                                   struct cosmos_completion_queue_t *queue,
+                                                   intptr_t user_data,
+                                                   cosmos_status_code_t *out_pre_error);
+
+/**
+ * Submits [`DriverProcessorRuntime::next_batch`] onto `queue`.
+ *
+ * When a batch is available, the completion has `outcome == OK`,
+ * [`crate::completion::cosmos_completion_cfp_batch`] returns a non-NULL
+ * `cosmos_cfp_batch_t *`, `completion.body` / `body_len` mirrors the JSON array
+ * payload `[item0,...]`, and
+ * [`crate::completion::cosmos_completion_take_cfp_batch_ack`] detaches the
+ * `cosmos_cfp_batch_ack_t *` handle.
+ *
+ * When the processor has stopped (`None`), the completion has `outcome == OK`
+ * with `cosmos_completion_cfp_batch(&c) == NULL` and `body == NULL` (clean EOF).
+ */
+struct cosmos_operation_handle_t *cosmos_cfp_next_batch(const struct cosmos_cfp_t *cfp,
+                                                        struct cosmos_completion_queue_t *queue,
+                                                        intptr_t user_data,
+                                                        cosmos_status_code_t *out_pre_error);
+
+/**
+ * Submits [`BatchAckHandle::ack`] onto `queue` and consumes `ack`.
+ *
+ * `ack` is **always** consumed when non-NULL, even if pre-flight queue
+ * validation fails (in which case the handle is dropped cleanly without
+ * advancing the checkpoint so its poller permit is never leaked). Never pass
+ * `ack` to any function after calling this entry point.
+ */
+struct cosmos_operation_handle_t *cosmos_cfp_batch_ack(struct cosmos_cfp_batch_ack_t *ack,
+                                                       uint64_t callback_duration_ms,
+                                                       struct cosmos_completion_queue_t *queue,
+                                                       intptr_t user_data,
+                                                       cosmos_status_code_t *out_pre_error);
+
+/**
+ * Synchronously abandons a batch for at-least-once replay and consumes `ack`.
+ *
+ * `reason` is an optional counted UTF-8 string (`NULL / 0` defaults to
+ * `"abandoned"`). `ack` is always consumed when non-NULL, even if `reason` is
+ * malformed, so its poller permit is never leaked.
+ */
+cosmos_status_code_t cosmos_cfp_batch_abandon(struct cosmos_cfp_batch_ack_t *ack,
+                                              struct cosmos_string_view_t reason);
+
+/**
+ * Submits [`DriverProcessorRuntime::stop`] onto `queue`.
+ *
+ * Cooperatively flushes Deferred checkpoints, releases owned leases, joins
+ * background tasks, and causes any in-flight [`cosmos_cfp_next_batch`] to
+ * complete with clean EOF.
+ */
+struct cosmos_operation_handle_t *cosmos_cfp_stop(const struct cosmos_cfp_t *cfp,
+                                                  struct cosmos_completion_queue_t *queue,
+                                                  intptr_t user_data,
+                                                  cosmos_status_code_t *out_pre_error);
+
+/**
+ * Frees a `cosmos_cfp_t *` handle without blocking. NULL is a no-op.
+ *
+ * Signals best-effort cancellation so any in-flight `next_batch` completes
+ * with EOF even if [`cosmos_cfp_stop`] was not called first.
+ */
+void cosmos_cfp_free(struct cosmos_cfp_t *cfp);
+
+/**
+ * Creates a host-polled pluggable lease store handle (`cosmos_cfp_lease_store_t`).
+ *
+ * Drive pending requests by calling [`cosmos_cfp_lease_store_next_op`] on a
+ * completion queue and resolving each request synchronously with
+ * [`cosmos_cfp_lease_store_complete_op`]. Free with
+ * [`cosmos_cfp_lease_store_free`].
+ */
+struct cosmos_cfp_lease_store_t *cosmos_cfp_lease_store_create(void);
+
+/**
+ * Submits an async wait for the next pending lease-store operation onto `queue`.
+ *
+ * When an operation is pending, the completion has `outcome == OK` and
+ * [`crate::completion::cosmos_completion_cfp_lease_op`] returns a non-NULL
+ * `cosmos_cfp_lease_op_t *`. When the store is closed via
+ * [`cosmos_cfp_lease_store_close`] or [`cosmos_cfp_lease_store_free`], the
+ * completion has `outcome == OK` with `cosmos_completion_cfp_lease_op(&c) == NULL`
+ * (clean EOF).
+ */
+struct cosmos_operation_handle_t *cosmos_cfp_lease_store_next_op(const struct cosmos_cfp_lease_store_t *store,
+                                                                 struct cosmos_completion_queue_t *queue,
+                                                                 intptr_t user_data,
+                                                                 cosmos_status_code_t *out_pre_error);
+
+/**
+ * Synchronously completes one pending pluggable lease-store operation `op_id`.
+ *
+ * Copies all fields from `result` before returning and wakes the awaiting
+ * Rust `ChangeFeedLeaseStore` call. Returns:
+ * - `COSMOS_STATUS_SUCCESS` (`0`) when delivered.
+ * - `400` / `CLIENT_FFI_*` when `store` or `result` is NULL, `op_id == 0`, or
+ *   `result` is malformed or incompatible with the pending operation's kind.
+ * - `404` (`COSMOS_STATUS_HTTP(rc) == 404`) if `op_id` is no longer pending
+ *   (already completed, cancelled, or store closed).
+ */
+cosmos_status_code_t cosmos_cfp_lease_store_complete_op(const struct cosmos_cfp_lease_store_t *store,
+                                                        uint64_t op_id,
+                                                        const struct cosmos_cfp_lease_op_result_t *result);
+
+/**
+ * Closes a host-polled pluggable lease store without freeing its handle.
+ *
+ * Idempotent. Wakes any in-flight [`cosmos_cfp_lease_store_next_op`] with
+ * clean EOF and fails any awaiting Rust lease-store calls with a permanent
+ * error. NULL is a no-op.
+ */
+void cosmos_cfp_lease_store_close(const struct cosmos_cfp_lease_store_t *store);
+
+/**
+ * Closes and frees a `cosmos_cfp_lease_store_t *` handle without blocking.
+ * NULL is a no-op.
+ */
+void cosmos_cfp_lease_store_free(struct cosmos_cfp_lease_store_t *store);
+
+/**
+ * Borrows a discovery list; returns NULL for NULL or non-discovery completions.
+ *
+ * The returned list, contiguous entries, and bound bytes are borrowed until
+ * [`cosmos_completion_queue_free_completions()`] frees this completion.
+ * Copy bound bytes before freeing; repeated calls return the same list.
+ * An empty result has a non-NULL list with NULL `ranges` and zero `count`.
+ */
+const struct cosmos_feed_range_list_t *cosmos_completion_feed_ranges(const struct cosmos_completion_t *completion);
+
+/**
+ * Borrows the change feed batch payload from a `cosmos_cfp_next_batch` completion.
+ *
+ * Returns NULL for NULL completions, non-CFP completions, or a clean EOF/stopped
+ * completion (`outcome == COSMOS_COMPLETION_OUTCOME_OK` with no batch).
+ * The returned struct and all pointers inside it remain valid until
+ * [`cosmos_completion_queue_free_completions()`] frees this completion.
+ */
+const struct cosmos_cfp_batch_t *cosmos_completion_cfp_batch(const struct cosmos_completion_t *completion);
+
+/**
+ * Detaches and returns the owned batch acknowledgment handle from a
+ * `cosmos_cfp_next_batch` completion, transferring ownership to the caller.
+ *
+ * Returns NULL when `completion` is NULL, is an EOF/stopped completion, carries
+ * no batch ack handle, or the handle was already taken. Consume the returned
+ * handle with [`crate::cfp::cosmos_cfp_batch_ack`] or
+ * [`crate::cfp::cosmos_cfp_batch_abandon`]. If left un-detached, freeing the
+ * completion drops the handle without advancing the checkpoint.
+ */
+struct cosmos_cfp_batch_ack_t *cosmos_completion_take_cfp_batch_ack(struct cosmos_completion_t *completion);
+
+/**
+ * Borrows a pending pluggable lease-store operation from a
+ * `cosmos_cfp_lease_store_next_op` completion.
+ *
+ * Returns NULL for NULL completions, non-lease-op completions, or a clean
+ * store-closed EOF completion (`outcome == COSMOS_COMPLETION_OUTCOME_OK` with
+ * no pending op). The returned struct and all pointers inside it remain valid
+ * until [`cosmos_completion_queue_free_completions()`] frees this completion.
+ */
+const struct cosmos_cfp_lease_op_t *cosmos_completion_cfp_lease_op(const struct cosmos_completion_t *completion);
 
 /**
  * Returns the effective PATCH tracking UUID carried by a completion.
@@ -2849,42 +3623,17 @@ struct cosmos_fault_injection_result_t cosmos_fault_injection_result_default(voi
 struct cosmos_fault_injection_rule_t cosmos_fault_injection_rule_default(void);
 
 /**
- * Constructs a feed range covering the entire EPK key space. Mirrors
- * [`azure_data_cosmos_driver::models::FeedRange::full`].
+ * Computes EPK bounds using the container's partition-key definition.
  *
- * # Returns
- *
- * A packed [`crate::error::CosmosStatusCode`] (`(http << 16) | sub_status`;
- * decode with `COSMOS_STATUS_HTTP` / `COSMOS_STATUS_SUB`):
- *
- * - `COSMOS_STATUS_SUCCESS` (`0`) with `*out_fr` populated.
- * - `400` / `CLIENT_FFI_NULL_ARGUMENT` when `out_fr` is NULL.
- */
-cosmos_status_code_t cosmos_feed_range_full(struct cosmos_feed_range_t **out_fr);
-
-/**
- * Constructs a feed range that targets a single logical partition
- * key. Mirrors `FeedRange::for_partition(pk, container.partition_key_definition())`.
- *
- * The partition-key definition is extracted from `container`, so
- * callers do not have to plumb it manually.
- *
- * # Returns
- *
- * A packed [`crate::error::CosmosStatusCode`] (`(http << 16) | sub_status`;
- * decode with `COSMOS_STATUS_HTTP` / `COSMOS_STATUS_SUB`):
- *
- * - `COSMOS_STATUS_SUCCESS` (`0`) with `*out_fr` populated.
- * - `400` / `CLIENT_FFI_NULL_ARGUMENT` when any pointer is NULL.
+ * `out` must be writable and must not own an unfreed buffer. Success transfers
+ * its `storage` to the caller; failure clears the output. NULL pointers fail.
+ * The key must match the container's path count or be a nonempty MultiHash prefix.
+ * Preserve the original partition key for logical query/change-feed targeting;
+ * the returned bounds alone do not retain that identity.
  */
 cosmos_status_code_t cosmos_feed_range_for_partition_key(const struct cosmos_container_ref_t *container,
                                                          const struct cosmos_partition_key_t *pk,
-                                                         struct cosmos_feed_range_t **out_fr);
-
-/**
- * Frees a feed-range handle. NULL is a no-op.
- */
-void cosmos_feed_range_free(struct cosmos_feed_range_t *fr);
+                                                         struct cosmos_feed_range_owned_t *out);
 
 /**
  * Returns an all-unset [`CosmosOperationOptions`] by value. The host
@@ -3104,6 +3853,19 @@ cosmos_status_code_t cosmos_runtime_build(const struct cosmos_runtime_options_t 
                                           struct cosmos_error_t **out_error);
 
 /**
+ * Discovers ranges using the driver's routing cache and an ordinary completion queue.
+ *
+ * `force_refresh` must be 0 or 1. Borrow the result with
+ * `cosmos_completion_feed_ranges`; unresolved topology fails with HTTP 503 and sub-status 20305.
+ */
+struct cosmos_operation_handle_t *cosmos_container_read_feed_ranges_submit(const struct cosmos_driver_t *driver,
+                                                                           const struct cosmos_container_ref_t *container,
+                                                                           uint8_t force_refresh,
+                                                                           struct cosmos_completion_queue_t *queue,
+                                                                           intptr_t user_data,
+                                                                           cosmos_status_code_t *out_pre_error);
+
+/**
  * Submits a feed-capable operation for asynchronous execution, binding to
  * the driver's planner so a single page is produced per call.
  *
@@ -3182,6 +3944,32 @@ struct cosmos_operation_handle_t *cosmos_submit_singleton_operation(const struct
                                                                     struct cosmos_completion_queue_t *queue,
                                                                     intptr_t user_data,
                                                                     cosmos_status_code_t *out_pre_error);
+
+/**
+ * Submits a singleton with typed database/container creation throughput.
+ *
+ * NULL or a valid size/version-stamped `throughput` with zero payload fields preserves
+ * [`cosmos_submit_singleton_operation()`] behavior. Set options require a
+ * CreateDatabase or CreateContainer request. Manual and autoscale settings
+ * are mutually exclusive. Typed headers take precedence over custom headers
+ * without replacing the native-resolved custom-header map. An inherited
+ * opposite-mode throughput header is rejected rather than sending both modes.
+ * Set options capture native configuration at admission if no snapshot was supplied.
+ *
+ * `throughput` must be NULL or point to aligned storage readable for its declared
+ * size, following [`CosmosThroughputOptions`]. Request, options, handles, and borrowed
+ * inputs must remain valid until this call returns; inputs are copied before
+ * asynchronous execution. Completion, cancellation, and ownership follow
+ * [`cosmos_submit_singleton_operation()`].
+ * Invalid records or unsupported operation kinds fail before submission via
+ * `out_pre_error`. Other parameters follow [`cosmos_submit_singleton_operation()`].
+ */
+struct cosmos_operation_handle_t *cosmos_submit_singleton_operation_with_throughput_submit(const struct cosmos_driver_t *driver,
+                                                                                           const struct cosmos_operation_request_t *request,
+                                                                                           const struct cosmos_throughput_options_t *throughput,
+                                                                                           struct cosmos_completion_queue_t *queue,
+                                                                                           intptr_t user_data,
+                                                                                           cosmos_status_code_t *out_pre_error);
 
 /**
  * Asynchronous variant of [`crate::driver::cosmos_driver_get_or_create_blocking`].

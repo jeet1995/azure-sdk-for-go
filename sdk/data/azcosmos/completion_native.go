@@ -48,6 +48,7 @@ static int cosmos_test_status_sub(cosmos_status_code_t status) {
 import "C"
 
 import (
+	"encoding/json"
 	"sync/atomic"
 	"time"
 	"unsafe"
@@ -55,6 +56,24 @@ import (
 	"github.com/Azure/azure-sdk-for-go/sdk/azcore"
 	"github.com/Azure/azure-sdk-for-go/sdk/internal/log"
 )
+
+type nativeCFPBatchPayload struct {
+	leaseToken string
+	items      []json.RawMessage
+	ack        *C.cosmos_cfp_batch_ack_t
+}
+
+type nativeCFPLeaseOp struct {
+	opID                     uint64
+	kind                     int32
+	workloadKey              string
+	id                       string
+	expectedConcurrencyToken string
+	continuation             string
+	limit                    int64
+	payload                  []byte
+	remainingBudgetMS        int64
+}
 
 // completionResult carries an exclusively owned native record until the waiting caller prepares
 // its Go-owned response. Prepared results contain no borrowed native data.
@@ -77,12 +96,21 @@ type completionResult struct {
 	// is what closes that loop when nobody does.
 	driver    *C.cosmos_driver_t
 	container *C.cosmos_container_ref_t
+
+	// cfpBatch and cfpLeaseOp carry copied payloads (and detached ack handles) for
+	// cosmos_cfp_next_batch and cosmos_cfp_lease_store_next_op completions.
+	cfpBatch   *nativeCFPBatchPayload
+	cfpLeaseOp *nativeCFPLeaseOp
 }
 
 // release frees native backing and handles when a result is discarded instead of returned.
 func (r completionResult) release() {
 	if r.native != nil {
 		r.native.release()
+	}
+	if r.cfpBatch != nil && r.cfpBatch.ack != nil {
+		_ = C.cosmos_cfp_batch_abandon(r.cfpBatch.ack, C.cosmos_string_view_t{})
+		r.cfpBatch.ack = nil
 	}
 	// Freeing is a no-op on NULL, so the common case of a result carrying neither is free.
 	C.cosmos_driver_free(r.driver)
@@ -127,7 +155,51 @@ func translateCompletion(completion *C.cosmos_completion_t, verbosity Diagnostic
 	// its backing. Both return NULL when the completion carries nothing.
 	result.driver = C.cosmos_completion_take_driver(completion)
 	result.container = C.cosmos_completion_take_container(completion)
+	if result.err == nil {
+		if batch := C.cosmos_completion_cfp_batch(completion); batch != nil {
+			result.cfpBatch = &nativeCFPBatchPayload{
+				leaseToken: fromNativeString(batch.lease_token),
+				items:      copyNativeCFPBatchItems(batch),
+				ack:        C.cosmos_completion_take_cfp_batch_ack(completion),
+			}
+		}
+		if op := C.cosmos_completion_cfp_lease_op(completion); op != nil {
+			result.cfpLeaseOp = copyNativeCFPLeaseOp(op)
+		}
+	}
 	return result
+}
+
+func copyNativeCFPBatchItems(batch *C.cosmos_cfp_batch_t) []json.RawMessage {
+	if batch == nil || batch.items == nil || batch.items_len == 0 {
+		return nil
+	}
+	rawItems := unsafe.Slice(batch.items, int(batch.items_len))
+	items := make([]json.RawMessage, len(rawItems))
+	for i := range rawItems {
+		if rawItems[i].data != nil && rawItems[i].len > 0 {
+			items[i] = json.RawMessage(C.GoBytes(unsafe.Pointer(rawItems[i].data), C.int(rawItems[i].len)))
+		}
+	}
+	return items
+}
+
+func copyNativeCFPLeaseOp(op *C.cosmos_cfp_lease_op_t) *nativeCFPLeaseOp {
+	var payload []byte
+	if op.payload != nil && op.payload_len > 0 {
+		payload = C.GoBytes(unsafe.Pointer(op.payload), C.int(op.payload_len))
+	}
+	return &nativeCFPLeaseOp{
+		opID:                     uint64(op.op_id),
+		kind:                     int32(op.kind),
+		workloadKey:              fromNativeString(op.workload_key),
+		id:                       fromNativeString(op.id),
+		expectedConcurrencyToken: fromNativeString(op.expected_concurrency_token),
+		continuation:             fromNativeString(op.continuation),
+		limit:                    int64(op.limit),
+		payload:                  payload,
+		remainingBudgetMS:        int64(op.remaining_budget_ms),
+	}
 }
 
 // copyDiagnosticsForCompletion is a seam over copyDiagnostics. translateCompletionOutcome calls it

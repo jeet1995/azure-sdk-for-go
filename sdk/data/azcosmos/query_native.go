@@ -137,12 +137,13 @@ func buildNativeFeedRequest(partitionKey PartitionKey, fullContainer bool, feed 
 			return request, release, status
 		}
 		releases = append(releases, func() { C.cosmos_partition_key_free(pk) })
-		var feedRange *C.cosmos_feed_range_t
-		if status := C.cosmos_feed_range_for_partition_key(container, pk, &feedRange); status != 0 { //nolint:gocritic // dupSubExpr targets cgo-generated code.
+		ownedRange := (*C.cosmos_feed_range_owned_t)(C.calloc(1, C.size_t(unsafe.Sizeof(C.cosmos_feed_range_owned_t{}))))
+		releases = append(releases, func() { C.free(unsafe.Pointer(ownedRange)) })
+		if status := C.cosmos_feed_range_for_partition_key(container, pk, ownedRange); status != 0 { //nolint:gocritic // dupSubExpr targets cgo-generated code.
 			return request, release, status
 		}
-		releases = append(releases, func() { C.cosmos_feed_range_free(feedRange) })
-		request.feed_range = feedRange
+		releases = append(releases, func() { C.cosmos_bytes_free(ownedRange.storage) })
+		request.feed_range = &ownedRange._range
 	}
 
 	if token := feed.ContinuationToken; token != "" {

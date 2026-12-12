@@ -12,6 +12,7 @@ package azcosmos
 // there would eventually be misreported as the module version.
 //
 // TODO: confirm the GA pin with the Rust driver crew before API sign-off.
+// Pinned to 0.4.0 on this disposable PoC branch to match the companion Rust CFP C ABI header.
 //
 //nolint:unused // consumed once client construction lands.
-const nativeDriverVersion = "0.3.0"
+const nativeDriverVersion = "0.4.0"
