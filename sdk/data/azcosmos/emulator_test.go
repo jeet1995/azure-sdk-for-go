@@ -64,7 +64,11 @@ func emulatorClientConfigured(
 
 	endpoint, databaseID, containerID := emulatorConfiguration(t)
 
-	cred, err := NewKeyCredential(emulatorKey)
+	accountKey := os.Getenv("AZCOSMOS_KEY")
+	if accountKey == "" {
+		accountKey = emulatorKey
+	}
+	cred, err := NewKeyCredential(accountKey)
 	require.NoError(t, err)
 
 	var client *Client
