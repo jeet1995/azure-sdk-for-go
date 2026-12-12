@@ -34,20 +34,28 @@ func TestNativeCFPConfigMapping(t *testing.T) {
 	require.Equal(t, int64(-1), snap.feedPollDelayMS)
 	require.Equal(t, int64(-1), snap.leaseRenewIntervalMS)
 	require.Equal(t, int64(-1), snap.leaseExpirationIntervalM)
+	require.Equal(t, int64(-1), snap.leaseAcquireIntervalMS)
+	require.Equal(t, int32(-1), snap.minScaleCount)
+	require.Equal(t, int32(-1), snap.maxScaleCount)
+	require.Equal(t, int32(-1), snap.maxLeasesToAcquirePerCycle)
 	require.Equal(t, int32(-1), snap.maxItemCount)
 	require.Equal(t, int32(-1), snap.pollerCount)
 
 	// Explicit overrides map cleanly across the ABI.
 	customReq := &changeFeedProcessorRequest{
-		workloadName:            "audit",
-		workerName:              "worker-2",
-		feedMode:                ChangeFeedModeAllVersionsAndDeletes,
-		startFrom:               NewChangeFeedStartFromPointInTime(instant),
-		checkpointPolicy:        NewChangeFeedCheckpointPolicyEager(),
-		feedPollDelay:           250 * time.Millisecond,
-		leaseRenewInterval:      2 * time.Second,
-		leaseExpirationInterval: 10 * time.Second,
-		maxItemCount:            50,
+		workloadName:               "audit",
+		workerName:                 "worker-2",
+		feedMode:                   ChangeFeedModeAllVersionsAndDeletes,
+		startFrom:                  NewChangeFeedStartFromPointInTime(instant),
+		checkpointPolicy:           NewChangeFeedCheckpointPolicyEager(),
+		feedPollDelay:              250 * time.Millisecond,
+		leaseRenewInterval:         2 * time.Second,
+		leaseExpirationInterval:    10 * time.Second,
+		leaseAcquireInterval:       3 * time.Second,
+		minScaleCount:              1,
+		maxScaleCount:              4,
+		maxLeasesToAcquirePerCycle: 2,
+		maxItemCount:               50,
 	}
 	snap = inspectNativeCFPConfig(customReq)
 	require.Equal(t, int32(1), snap.feedMode)
@@ -58,7 +66,12 @@ func TestNativeCFPConfigMapping(t *testing.T) {
 	require.Equal(t, int64(250), snap.feedPollDelayMS)
 	require.Equal(t, int64(2000), snap.leaseRenewIntervalMS)
 	require.Equal(t, int64(10000), snap.leaseExpirationIntervalM)
+	require.Equal(t, int64(3000), snap.leaseAcquireIntervalMS)
+	require.Equal(t, int32(1), snap.minScaleCount)
+	require.Equal(t, int32(4), snap.maxScaleCount)
+	require.Equal(t, int32(2), snap.maxLeasesToAcquirePerCycle)
 	require.Equal(t, int32(50), snap.maxItemCount)
+	require.Equal(t, int32(-1), snap.pollerCount, "poller_count stays at internal driver default (-1)")
 
 	// Deferred explicit interval propagates in milliseconds.
 	deferredReq := *defaultReq

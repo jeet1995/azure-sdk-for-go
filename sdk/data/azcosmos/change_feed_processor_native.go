@@ -367,6 +367,18 @@ func buildNativeCFPConfig(req *changeFeedProcessorRequest) (C.cosmos_cfp_config_
 	if req.leaseExpirationInterval > 0 {
 		cfg.lease_expiration_interval_ms = C.int64_t(durationMilliseconds(req.leaseExpirationInterval))
 	}
+	if req.leaseAcquireInterval > 0 {
+		cfg.lease_acquire_interval_ms = C.int64_t(durationMilliseconds(req.leaseAcquireInterval))
+	}
+	if req.minScaleCount > 0 {
+		cfg.min_scale_count = C.int32_t(req.minScaleCount)
+	}
+	if req.maxScaleCount > 0 {
+		cfg.max_scale_count = C.int32_t(req.maxScaleCount)
+	}
+	if req.maxLeasesToAcquirePerCycle > 0 {
+		cfg.max_leases_to_acquire_per_cycle = C.int32_t(req.maxLeasesToAcquirePerCycle)
+	}
 	if req.maxItemCount > 0 {
 		cfg.max_item_count = C.int32_t(req.maxItemCount)
 	}
@@ -379,18 +391,22 @@ func buildNativeCFPConfig(req *changeFeedProcessorRequest) (C.cosmos_cfp_config_
 }
 
 type nativeCFPConfigSnapshot struct {
-	workloadName             string
-	workerName               string
-	feedMode                 int32
-	checkpointPolicy         int32
-	deferredIntervalMS       int64
-	startFrom                int32
-	startTime                string
-	feedPollDelayMS          int64
-	leaseRenewIntervalMS     int64
-	leaseExpirationIntervalM int64
-	maxItemCount             int32
-	pollerCount              int32
+	workloadName               string
+	workerName                 string
+	feedMode                   int32
+	checkpointPolicy           int32
+	deferredIntervalMS         int64
+	startFrom                  int32
+	startTime                  string
+	feedPollDelayMS            int64
+	leaseRenewIntervalMS       int64
+	leaseExpirationIntervalM   int64
+	leaseAcquireIntervalMS     int64
+	minScaleCount              int32
+	maxScaleCount              int32
+	maxLeasesToAcquirePerCycle int32
+	maxItemCount               int32
+	pollerCount                int32
 }
 
 // inspectNativeCFPConfig builds and reads back a native CFP config in Go types for unit tests.
@@ -398,17 +414,21 @@ func inspectNativeCFPConfig(req *changeFeedProcessorRequest) nativeCFPConfigSnap
 	cfg, release := buildNativeCFPConfig(req)
 	defer release()
 	return nativeCFPConfigSnapshot{
-		workloadName:             fromNativeString(cfg.workload_name),
-		workerName:               fromNativeString(cfg.worker_name),
-		feedMode:                 int32(cfg.feed_mode),
-		checkpointPolicy:         int32(cfg.checkpoint_policy),
-		deferredIntervalMS:       int64(cfg.deferred_checkpoint_interval_ms),
-		startFrom:                int32(cfg.start_from),
-		startTime:                fromNativeString(cfg.start_time),
-		feedPollDelayMS:          int64(cfg.feed_poll_delay_ms),
-		leaseRenewIntervalMS:     int64(cfg.lease_renew_interval_ms),
-		leaseExpirationIntervalM: int64(cfg.lease_expiration_interval_ms),
-		maxItemCount:             int32(cfg.max_item_count),
-		pollerCount:              int32(cfg.poller_count),
+		workloadName:               fromNativeString(cfg.workload_name),
+		workerName:                 fromNativeString(cfg.worker_name),
+		feedMode:                   int32(cfg.feed_mode),
+		checkpointPolicy:           int32(cfg.checkpoint_policy),
+		deferredIntervalMS:         int64(cfg.deferred_checkpoint_interval_ms),
+		startFrom:                  int32(cfg.start_from),
+		startTime:                  fromNativeString(cfg.start_time),
+		feedPollDelayMS:            int64(cfg.feed_poll_delay_ms),
+		leaseRenewIntervalMS:       int64(cfg.lease_renew_interval_ms),
+		leaseExpirationIntervalM:   int64(cfg.lease_expiration_interval_ms),
+		leaseAcquireIntervalMS:     int64(cfg.lease_acquire_interval_ms),
+		minScaleCount:              int32(cfg.min_scale_count),
+		maxScaleCount:              int32(cfg.max_scale_count),
+		maxLeasesToAcquirePerCycle: int32(cfg.max_leases_to_acquire_per_cycle),
+		maxItemCount:               int32(cfg.max_item_count),
+		pollerCount:                int32(cfg.poller_count),
 	}
 }

@@ -155,7 +155,7 @@ _Static_assert(COSMOS_CFP_LEASE_OP_OUTCOME_CONCURRENCY_MISMATCH == 2, "CFP lease
 _Static_assert(COSMOS_CFP_LEASE_OP_OUTCOME_NOT_FOUND == 3, "CFP lease not-found outcome discriminant changed");
 _Static_assert(COSMOS_CFP_LEASE_OP_OUTCOME_ERROR == 4, "CFP lease error outcome discriminant changed");
 
-_Static_assert(sizeof(cosmos_cfp_config_t) == 104, "cosmos_cfp_config_t ABI size changed");
+_Static_assert(sizeof(cosmos_cfp_config_t) == 128, "cosmos_cfp_config_t ABI size changed");
 _Static_assert(_Alignof(cosmos_cfp_config_t) == 8, "cosmos_cfp_config_t ABI alignment changed");
 COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, workload_name, 0);
 COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, worker_name, 16);
@@ -169,6 +169,10 @@ COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, lease_renew_interval_ms, 80);
 COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, lease_expiration_interval_ms, 88);
 COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, max_item_count, 96);
 COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, poller_count, 100);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, lease_acquire_interval_ms, 104);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, min_scale_count, 112);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, max_scale_count, 116);
+COSMOS_ASSERT_OFFSET(cosmos_cfp_config_t, max_leases_to_acquire_per_cycle, 120);
 
 _Static_assert(sizeof(cosmos_cfp_item_bytes_t) == 16, "cosmos_cfp_item_bytes_t ABI size changed");
 _Static_assert(_Alignof(cosmos_cfp_item_bytes_t) == 8, "cosmos_cfp_item_bytes_t ABI alignment changed");

@@ -43,7 +43,9 @@ func NewChangeFeedCheckpointPolicyDeferred(maxInterval time.Duration) ChangeFeed
 
 // ChangeFeedHandler processes one non-empty batch of raw JSON change-feed items for a lease.
 // Returning a nil error acknowledges the batch; returning a non-nil error (or panicking) abandons
-// the batch so the processor replays it from the last committed checkpoint.
+// the batch so the processor replays it from the last committed checkpoint. Batches for a single
+// lease are strictly serialized, while distinct leases may run concurrently up to the driver's
+// internal poller permit bound, so the handler must be safe for concurrent calls.
 type ChangeFeedHandler func(ctx context.Context, leaseToken string, items []json.RawMessage) error
 
 // ChangeFeedProcessorOptions configures a [ChangeFeedProcessor].
@@ -77,14 +79,24 @@ type ChangeFeedProcessorOptions struct {
 	// LeaseExpirationInterval sets the monotonic lease expiration interval. Zero uses the driver
 	// default.
 	LeaseExpirationInterval time.Duration
+	// LeaseAcquireInterval sets the monotonic interval between periodic lease balancing scans.
+	// Zero uses the driver default.
+	LeaseAcquireInterval time.Duration
+	// MinScaleCount sets the minimum target lease count floor for this worker. Zero uses the
+	// driver default (0).
+	MinScaleCount int32
+	// MaxScaleCount sets the maximum lease ownership cap for this worker. Zero leaves lease
+	// ownership unlimited.
+	MaxScaleCount int32
+	// MaxLeasesToAcquirePerCycle caps how many available leases this worker acquires per scan
+	// cycle. Zero uses the driver's non-greedy default.
+	MaxLeasesToAcquirePerCycle int32
 	// MaxItemCount hints the maximum number of items per change-feed page. Zero uses the driver
 	// default.
 	MaxItemCount int32
-	// MaxConcurrentHandlers sets the number of concurrent Go dispatch goroutines pulling batches
-	// from the native processor. Zero defaults to 1.
-	MaxConcurrentHandlers int
 	// ErrorHandler optionally receives non-fatal background dispatch or acknowledgement errors.
-	// It must be safe for concurrent calls when MaxConcurrentHandlers > 1.
+	// It must be safe for concurrent calls because distinct partitions run concurrently up to the
+	// driver's internal poller permit bound.
 	ErrorHandler func(error)
 }
 
@@ -100,21 +112,24 @@ func (o *ChangeFeedProcessorOptions) WithCustomLeaseStore(store ChangeFeedLeaseS
 }
 
 type changeFeedProcessorRequest struct {
-	databaseID              string
-	containerID             string
-	workloadName            string
-	workerName              string
-	feedMode                ChangeFeedMode
-	startFrom               ChangeFeedStartFrom
-	checkpointPolicy        ChangeFeedCheckpointPolicy
-	leaseContainer          *ContainerClient
-	leaseStore              ChangeFeedLeaseStore
-	feedPollDelay           time.Duration
-	leaseRenewInterval      time.Duration
-	leaseExpirationInterval time.Duration
-	maxItemCount            int32
-	maxConcurrentHandlers   int
-	errorHandler            func(error)
+	databaseID                 string
+	containerID                string
+	workloadName               string
+	workerName                 string
+	feedMode                   ChangeFeedMode
+	startFrom                  ChangeFeedStartFrom
+	checkpointPolicy           ChangeFeedCheckpointPolicy
+	leaseContainer             *ContainerClient
+	leaseStore                 ChangeFeedLeaseStore
+	feedPollDelay              time.Duration
+	leaseRenewInterval         time.Duration
+	leaseExpirationInterval    time.Duration
+	leaseAcquireInterval       time.Duration
+	minScaleCount              int32
+	maxScaleCount              int32
+	maxLeasesToAcquirePerCycle int32
+	maxItemCount               int32
+	errorHandler               func(error)
 }
 
 func newChangeFeedProcessorRequest(container *ContainerClient, handler ChangeFeedHandler, options *ChangeFeedProcessorOptions) (changeFeedProcessorRequest, error) {
@@ -190,33 +205,44 @@ func newChangeFeedProcessorRequest(container *ContainerClient, handler ChangeFee
 	if options.LeaseExpirationInterval < 0 {
 		return changeFeedProcessorRequest{}, errors.New("azcosmos: lease expiration interval must not be negative")
 	}
+	if options.LeaseAcquireInterval < 0 {
+		return changeFeedProcessorRequest{}, errors.New("azcosmos: lease acquire interval must not be negative")
+	}
+	if options.MinScaleCount < 0 {
+		return changeFeedProcessorRequest{}, errors.New("azcosmos: min scale count must not be negative")
+	}
+	if options.MaxScaleCount < 0 {
+		return changeFeedProcessorRequest{}, errors.New("azcosmos: max scale count must not be negative")
+	}
+	if options.MinScaleCount > 0 && options.MaxScaleCount > 0 && options.MinScaleCount > options.MaxScaleCount {
+		return changeFeedProcessorRequest{}, errors.New("azcosmos: min scale count must not exceed max scale count")
+	}
+	if options.MaxLeasesToAcquirePerCycle < 0 {
+		return changeFeedProcessorRequest{}, errors.New("azcosmos: max leases to acquire per cycle must not be negative")
+	}
 	if options.MaxItemCount < 0 {
 		return changeFeedProcessorRequest{}, errors.New("azcosmos: max item count must not be negative")
 	}
-	if options.MaxConcurrentHandlers < 0 {
-		return changeFeedProcessorRequest{}, errors.New("azcosmos: max concurrent handlers must not be negative")
-	}
-	concurrency := options.MaxConcurrentHandlers
-	if concurrency == 0 {
-		concurrency = 1
-	}
 
 	return changeFeedProcessorRequest{
-		databaseID:              container.database.id,
-		containerID:             container.id,
-		workloadName:            options.WorkloadName,
-		workerName:              options.WorkerName,
-		feedMode:                mode,
-		startFrom:               startFrom,
-		checkpointPolicy:        options.CheckpointPolicy,
-		leaseContainer:          options.LeaseContainer,
-		leaseStore:              options.LeaseStore,
-		feedPollDelay:           options.FeedPollDelay,
-		leaseRenewInterval:      options.LeaseRenewInterval,
-		leaseExpirationInterval: options.LeaseExpirationInterval,
-		maxItemCount:            options.MaxItemCount,
-		maxConcurrentHandlers:   concurrency,
-		errorHandler:            options.ErrorHandler,
+		databaseID:                 container.database.id,
+		containerID:                container.id,
+		workloadName:               options.WorkloadName,
+		workerName:                 options.WorkerName,
+		feedMode:                   mode,
+		startFrom:                  startFrom,
+		checkpointPolicy:           options.CheckpointPolicy,
+		leaseContainer:             options.LeaseContainer,
+		leaseStore:                 options.LeaseStore,
+		feedPollDelay:              options.FeedPollDelay,
+		leaseRenewInterval:         options.LeaseRenewInterval,
+		leaseExpirationInterval:    options.LeaseExpirationInterval,
+		leaseAcquireInterval:       options.LeaseAcquireInterval,
+		minScaleCount:              options.MinScaleCount,
+		maxScaleCount:              options.MaxScaleCount,
+		maxLeasesToAcquirePerCycle: options.MaxLeasesToAcquirePerCycle,
+		maxItemCount:               options.MaxItemCount,
+		errorHandler:               options.ErrorHandler,
 	}, nil
 }
 
@@ -277,14 +303,15 @@ type ChangeFeedProcessor struct {
 	closed         bool
 	backend        changeFeedProcessorBackend
 	dispatchCancel context.CancelFunc
-	workersDone    chan struct{}
+	dispatchDone   chan struct{}
 	stoppingDone   chan struct{}
 	stopErr        error
 }
 
 // Start bootstraps the workload, starts native lease coordination and feed polling, and launches
-// MaxConcurrentHandlers Go dispatch goroutines. Calling Start on an already-running processor is a
-// no-op.
+// the pull-based Go dispatch loop. Distinct leases execute concurrently up to the driver's
+// internal poller permit bound without a fixed Go worker pool. Calling Start on an already-running
+// processor is a no-op.
 func (p *ChangeFeedProcessor) Start(ctx context.Context) error {
 	if ctx == nil {
 		return errors.New("azcosmos: context must not be nil")
@@ -338,42 +365,31 @@ func (p *ChangeFeedProcessor) Start(ctx context.Context) error {
 		return err
 	}
 
-	dispatchCtx, dispatchCancel := context.WithCancel(context.Background())
-	workersDone := make(chan struct{})
+	runCtx, runCancel := context.WithCancel(context.Background())
+	dispatchDone := make(chan struct{})
 
 	p.mu.Lock()
 	if p.closed {
 		p.state = cfpStateStopped
 		p.mu.Unlock()
-		dispatchCancel()
+		runCancel()
 		_ = backend.stop(context.Background())
 		_ = backend.close()
 		return &Error{Code: CodeClientClosed, Message: "azcosmos: change feed processor is closed"}
 	}
 	p.backend = backend
-	p.dispatchCancel = dispatchCancel
-	p.workersDone = workersDone
+	p.dispatchCancel = runCancel
+	p.dispatchDone = dispatchDone
 	p.state = cfpStateRunning
 	p.mu.Unlock()
 
-	var wg sync.WaitGroup
-	wg.Add(p.req.maxConcurrentHandlers)
-	for range p.req.maxConcurrentHandlers {
-		go func() {
-			defer wg.Done()
-			p.runWorker(dispatchCtx, backend)
-		}()
-	}
-	go func() {
-		wg.Wait()
-		close(workersDone)
-	}()
+	go p.runDispatchLoop(runCtx, backend, dispatchDone)
 	return nil
 }
 
-// Stop cancels dispatch, flushes and releases leases via the native processor, waits for worker
-// goroutines to finish, and releases native processor resources. Calling Stop on an already-stopped
-// processor is a no-op.
+// Stop cancels in-flight dispatch, waits for all active Go callbacks to finish (abandoning any
+// cancelled batch without acknowledging it), flushes and releases leases via the native processor,
+// and releases native processor resources. Calling Stop on an already-stopped processor is a no-op.
 func (p *ChangeFeedProcessor) Stop(ctx context.Context) error {
 	if ctx == nil {
 		return errors.New("azcosmos: context must not be nil")
@@ -403,17 +419,21 @@ func (p *ChangeFeedProcessor) Stop(ctx context.Context) error {
 
 	backend := p.backend
 	dispatchCancel := p.dispatchCancel
-	workersDone := p.workersDone
+	dispatchDone := p.dispatchDone
 	stoppingDone := make(chan struct{})
 	p.state = cfpStateStopping
 	p.stoppingDone = stoppingDone
 	p.stopErr = nil
 	p.mu.Unlock()
 
-	// Cancel handler context and wait-side dispatch first so blocked nextBatch pulls wake up and
-	// handlers observing ctx.Done return promptly.
+	// Cancel runCtx first so the pull loop exits and active callbacks observe cancellation and
+	// abandon (never ack) their batches, then join all callbacks before stopping the native
+	// runtime so zero callbacks remain running and no ack races with lease flush/release.
 	if dispatchCancel != nil {
 		dispatchCancel()
+	}
+	if dispatchDone != nil {
+		<-dispatchDone
 	}
 
 	// Stop the native runtime before closing its lease-store bridge so Rust's lease actors can
@@ -421,10 +441,6 @@ func (p *ChangeFeedProcessor) Stop(ctx context.Context) error {
 	var stopErr error
 	if backend != nil {
 		stopErr = backend.stop(ctx)
-	}
-
-	if workersDone != nil {
-		<-workersDone
 	}
 
 	if backend != nil {
@@ -436,7 +452,7 @@ func (p *ChangeFeedProcessor) Stop(ctx context.Context) error {
 	p.mu.Lock()
 	p.backend = nil
 	p.dispatchCancel = nil
-	p.workersDone = nil
+	p.dispatchDone = nil
 	p.state = cfpStateStopped
 	p.stopErr = stopErr
 	close(stoppingDone)
@@ -474,11 +490,18 @@ func (p *ChangeFeedProcessor) acquireClients() (func(), error) {
 	}, nil
 }
 
-func (p *ChangeFeedProcessor) runWorker(ctx context.Context, backend changeFeedProcessorBackend) {
+// runDispatchLoop pulls ready batches on a single goroutine and spawns one tracked goroutine per
+// batch. Concurrency and buffered pages remain bounded automatically to the Rust driver's internal
+// K poller permits because each batch's native ack handle holds a permit until ack or abandon.
+func (p *ChangeFeedProcessor) runDispatchLoop(runCtx context.Context, backend changeFeedProcessorBackend, done chan struct{}) {
+	defer close(done)
+	var handlerWG sync.WaitGroup
+	defer handlerWG.Wait()
+
 	for {
-		batch, ok, err := backend.nextBatch(ctx)
+		batch, ok, err := backend.nextBatch(runCtx)
 		if err != nil {
-			if ctx.Err() != nil {
+			if runCtx.Err() != nil {
 				return
 			}
 			var cosmosErr *Error
@@ -487,7 +510,7 @@ func (p *ChangeFeedProcessor) runWorker(ctx context.Context, backend changeFeedP
 			}
 			p.reportError(err)
 			select {
-			case <-ctx.Done():
+			case <-runCtx.Done():
 				return
 			case <-time.After(50 * time.Millisecond):
 			}
@@ -496,13 +519,23 @@ func (p *ChangeFeedProcessor) runWorker(ctx context.Context, backend changeFeedP
 		if !ok || batch == nil {
 			return
 		}
-		p.processBatch(ctx, batch)
+		if runCtx.Err() != nil {
+			if batch.abandon != nil {
+				batch.abandon(runCtx.Err().Error())
+			}
+			return
+		}
+		handlerWG.Add(1)
+		go func(b *changeFeedBatch) {
+			defer handlerWG.Done()
+			p.handleBatch(runCtx, b)
+		}(batch)
 	}
 }
 
-func (p *ChangeFeedProcessor) processBatch(ctx context.Context, batch *changeFeedBatch) {
+func (p *ChangeFeedProcessor) handleBatch(runCtx context.Context, batch *changeFeedBatch) {
 	started := time.Now()
-	handlerErr := p.invokeHandler(ctx, batch.leaseToken, batch.items)
+	handlerErr := p.invokeHandler(runCtx, batch.leaseToken, batch.items)
 	elapsed := time.Since(started)
 	if handlerErr != nil {
 		if batch.abandon != nil {
@@ -510,9 +543,15 @@ func (p *ChangeFeedProcessor) processBatch(ctx context.Context, batch *changeFee
 		}
 		return
 	}
+	if runCtx.Err() != nil {
+		if batch.abandon != nil {
+			batch.abandon(runCtx.Err().Error())
+		}
+		return
+	}
 	if batch.ack != nil {
-		// Use a background context so a batch whose handler already succeeded is still acknowledged
-		// and releases its native permit even if Stop was initiated concurrently.
+		// Use a background context so a completed batch whose handler succeeded before cancellation
+		// still commits its ack and releases its native permit if Stop starts concurrently.
 		if err := batch.ack(context.Background(), elapsed); err != nil {
 			p.reportError(err)
 		}
